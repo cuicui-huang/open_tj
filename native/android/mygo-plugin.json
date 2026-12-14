@@ -1,0 +1,18 @@
+{
+  "mobile": {
+    "id": "opentjvpn",
+    "android": {
+      "sources": ["*.kt"],
+      "class": "OpenTjVpnPlugin",
+      "permissions": [
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_SYSTEM_EXEMPTED",
+        "POST_NOTIFICATIONS",
+        "ACCESS_NETWORK_STATE"
+      ],
+      "application": [
+        "<service android:name=\"dev.mygo.OpenTjVpnService\" android:exported=\"false\" android:foregroundServiceType=\"systemExempted\" android:permission=\"android.permission.BIND_VPN_SERVICE\"><intent-filter><action android:name=\"android.net.VpnService\" /></intent-filter><meta-data android:name=\"android.net.VpnService.SUPPORTS_ALWAYS_ON\" android:value=\"false\" /></service>"
+      ]
+    }
+  }
+}

@@ -1,10 +1,14 @@
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="$(tr -d '\r\n' < "$ROOT/apps/android/VERSION")"
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-TOOLS="$SDK/build-tools/35.0.0"
+VERSION="$(tr -d '\r\n' < "$ROOT/VERSION")"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+TOOLS="$(ls -d "$SDK/build-tools"/* 2>/dev/null | sort -V | tail -n 1 || true)"
+
 INPUT="${1:-$ROOT/dist/android/unsigned/OpenTJ-$VERSION-android-unsigned.apk}"
+if [[ ! -s "$INPUT" && -s "$ROOT/build/android/open-tj-$VERSION.apk" ]]; then
+  INPUT="$ROOT/build/android/open-tj-$VERSION.apk"
+fi
 OUTPUT="$ROOT/dist/android/release"
 NAME="OpenTJ-$VERSION-android.apk"
 
@@ -14,9 +18,11 @@ NAME="OpenTJ-$VERSION-android.apk"
 : "${ANDROID_KEY_PASSWORD:?Set ANDROID_KEY_PASSWORD}"
 test -s "$ANDROID_KEYSTORE_FILE"
 test -s "$INPUT"
+test -x "$TOOLS/aapt2"
 test -x "$TOOLS/apksigner"
 test -x "$TOOLS/zipalign"
-test -s "$ROOT/apps/android/release-certificate.sha256"
+test -s "$ROOT/release-certificate.sha256"
+
 BADGING="$("$TOOLS/aapt2" dump badging "$INPUT")"
 if [[ "$BADGING" == *"application-debuggable"* ]]; then
   echo 'Refusing to publish a debuggable APK' >&2
@@ -33,7 +39,8 @@ trap 'rm -rf "$WORK"' EXIT
   --out "$WORK/$NAME" "$WORK/aligned.apk"
 "$TOOLS/zipalign" -P 16 -c 4 "$WORK/$NAME"
 "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 26 "$WORK/$NAME" > "$WORK/signature.txt"
-EXPECTED="$(tr -d '[:space:]' < "$ROOT/apps/android/release-certificate.sha256")"
+
+EXPECTED="$(tr -d '[:space:]' < "$ROOT/release-certificate.sha256")"
 ACTUAL="$(awk -F ': ' '/^Signer #1 certificate SHA-256 digest:/ {print $2}' "$WORK/signature.txt")"
 if [[ ! "$EXPECTED" =~ ^[a-f0-9]{64}$ || "$ACTUAL" != "$EXPECTED" ]] ||
     grep -q 'CN=Android Debug' "$WORK/signature.txt"; then
@@ -43,7 +50,21 @@ fi
 
 mkdir -p "$OUTPUT"
 cp "$WORK/$NAME" "$OUTPUT/$NAME"
-cp "$ROOT/apps/android/release-certificate.sha256" "$OUTPUT/release-certificate.sha256"
+cp "$ROOT/release-certificate.sha256" "$OUTPUT/release-certificate.sha256"
 (cd "$OUTPUT" && shasum -a 256 "$NAME" > "$NAME.sha256")
+
+AAB_INPUT="${2:-$ROOT/dist/android/unsigned/OpenTJ-$VERSION-android-unsigned.aab}"
+if [[ -s "$AAB_INPUT" ]] && command -v jarsigner >/dev/null 2>&1; then
+  AAB_NAME="OpenTJ-$VERSION-android.aab"
+  cp "$AAB_INPUT" "$WORK/$AAB_NAME"
+  jarsigner -keystore "$ANDROID_KEYSTORE_FILE" \
+    -storepass:env ANDROID_KEYSTORE_PASSWORD \
+    -keypass:env ANDROID_KEY_PASSWORD \
+    "$WORK/$AAB_NAME" "$ANDROID_KEY_ALIAS" >/dev/null
+  cp "$WORK/$AAB_NAME" "$OUTPUT/$AAB_NAME"
+  (cd "$OUTPUT" && shasum -a 256 "$AAB_NAME" > "$AAB_NAME.sha256")
+  printf 'Signed release AAB: %s/%s\n' "$OUTPUT" "$AAB_NAME"
+fi
+
 cat "$WORK/signature.txt"
 printf 'Signed release APK: %s/%s\n' "$OUTPUT" "$NAME"

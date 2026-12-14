@@ -1,6 +1,7 @@
 .DS_Store
 /build/
 /dist/
+/.mygo/
 .env
 .env.*
 *.p12
@@ -18,6 +19,11 @@
 /secrets/
 /credentials/
 
+# Frontend dependencies & built bundle
+/frontend/node_modules/
+/frontend/dist/
+*.tsbuildinfo
+
 # Network captures and local tooling
 *.pcap
 *.pcapng
@@ -30,8 +36,6 @@ __pycache__/
 # Android local tools and generated output
 **/.gradle/
 **/.kotlin/
-/apps/android/**/build/
-/apps/android/local.properties
 *.jks
 *.keystore
 *.apk
@@ -41,8 +45,6 @@ __pycache__/
 *.jks.base64
 *.keystore.base64
 
-# MyGo development builds and generated files
-/apps/desktop/.mygo/
-/apps/desktop/build/
-mygo_windows_*.syso
+# macOS installers & snapshots
+*.dmg
 .alma-snapshots
